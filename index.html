@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="프롬프터">
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>프롬프터</title>
+<style>
+  :root { --fs: 56px; --lh: 1.45; --mx: 8%; --fg: #fff; --bg: #000; --dim: .38; --acc: #ffd84d; --dir: #7fa7c9; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #000; overscroll-behavior: none; }
+  body { font-family: -apple-system, "Apple SD Gothic Neo", sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+  button, input, select, textarea { font: inherit; }
+  .hide { display: none !important; }
+
+  /* ── 목록 · 편집 화면 ── */
+  #home { position: fixed; inset: 0; background: #f2f3f5; color: #1c1f24; overflow: auto; padding: max(20px, env(safe-area-inset-top)) 20px 40px; }
+  #home h1 { font-size: 26px; margin: 6px 0 14px; }
+  #home .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .btn { border: 1px solid #cfd4db; background: #fff; border-radius: 10px; padding: 11px 16px; color: #1c1f24; font-weight: 600; }
+  .btn.pri { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+  .btn.red { color: #c0392b; }
+  #list { display: grid; gap: 8px; }
+  .item { background: #fff; border-radius: 12px; padding: 14px 16px; display: flex; align-items: center; gap: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .item .t { flex: 1; min-width: 0; }
+  .item .t b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 17px; }
+  .item .t span { color: #888; font-size: 13px; }
+  #editWrap { background: #fff; border-radius: 12px; padding: 12px; margin-bottom: 14px; }
+  #title { width: 100%; border: 0; border-bottom: 1px solid #eee; padding: 8px 4px; font-size: 18px; font-weight: 700; outline: none; }
+  #editor { width: 100%; height: 42vh; border: 0; resize: vertical; padding: 10px 4px; font-size: 16px; line-height: 1.6; outline: none; }
+  .note { color: #777; font-size: 13px; line-height: 1.6; }
+  code { background: #e9ebee; border-radius: 4px; padding: 0 4px; }
+
+  /* ── 프롬프터 화면 ── */
+  #stage { position: fixed; inset: 0; overflow: hidden; background: var(--bg); touch-action: none; }
+  #stage.mx #content, #stage.mx #cue { transform-origin: center; }
+  #flip { position: absolute; inset: 0; }
+  #flip.mx { transform: scaleX(-1); } #flip.my { transform: scaleY(-1); } #flip.mx.my { transform: scale(-1, -1); }
+  #content { position: absolute; left: 0; right: 0; top: 0; padding: 0 var(--mx); will-change: transform; color: var(--fg);
+             font-size: var(--fs); line-height: var(--lh); font-weight: var(--fw, 600); text-align: var(--ta, left); word-break: keep-all; overflow-wrap: anywhere; }
+  .pa { margin-bottom: .55em; } .ln { min-height: 1em; }
+  .w { transition: opacity .25s, color .25s; } .w.b { font-weight: 800; } .w.i { font-style: italic; }
+  .w.read { opacity: var(--dim); } .w.now { color: var(--acc); }
+  .p { opacity: .7; }
+  .dr, .lb, .ps, .sl { font-size: .45em; vertical-align: middle; font-weight: 600; font-style: normal; border-radius: .35em; padding: .05em .45em; white-space: nowrap; }
+  .dr { color: var(--dir); border: 1px solid currentColor; } .lb { color: #888; border: 1px solid #555; }
+  .ps { color: #ff9b6b; border: 1px solid currentColor; } .sl { font-size: .8em; color: var(--acc); border: 1px dashed currentColor; }
+  .hd { font-size: .42em; color: #8a8a8a; margin: 1.2em 0 .4em; border-bottom: 1px solid #333; padding-bottom: .2em; }
+  .rule { height: 1.2em; }
+  .nodirs .dr, .nolabels .lb { display: none; }
+  #cue { position: absolute; left: 0; right: 0; pointer-events: none; }
+  #cue .arrow { position: absolute; left: 1vw; border-top: 14px solid transparent; border-bottom: 14px solid transparent; border-left: 22px solid var(--acc); transform: translateY(-50%); opacity: .85; }
+  .nocue #cue { display: none; }
+  #count { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; font-size: 30vh; font-weight: 800; color: var(--acc); background: rgba(0,0,0,.55); }
+
+  /* 위 메뉴 띠 — 반전되지 않는다 */
+  #bar { position: fixed; left: 50%; top: max(10px, env(safe-area-inset-top)); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px;
+         max-width: 96vw; background: rgba(28,28,30,.94); border: 1px solid #444; border-radius: 14px; padding: 8px; transition: opacity .25s; z-index: 10; }
+  #bar.off { opacity: 0; pointer-events: none; }
+  #bar button { background: #3a3a3c; color: #eee; border: 0; border-radius: 10px; padding: 10px 14px; font-weight: 600; white-space: nowrap; }
+  #bar button.on { background: #1f6feb; color: #fff; }
+  #bar button.rec { background: #d64545; color: #fff; }
+  #status { position: fixed; left: 12px; bottom: max(10px, env(safe-area-inset-bottom)); font: 600 13px -apple-system, sans-serif; color: #888; z-index: 9; max-width: 70vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #status .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #d64545; margin-right: 6px; vertical-align: 1px; }
+
+  /* 설정 판 */
+  #sheet { position: fixed; right: 12px; top: 80px; width: min(360px, 92vw); max-height: 80vh; overflow: auto; background: rgba(28,28,30,.97); border: 1px solid #444; border-radius: 14px; padding: 14px 16px; z-index: 11; color: #eee; font-size: 15px; }
+  #sheet h3 { margin: 4px 0 10px; font-size: 15px; color: #aaa; }
+  #sheet .r { display: grid; grid-template-columns: 84px 1fr 44px; align-items: center; gap: 8px; margin: 9px 0; }
+  #sheet .r output { text-align: right; color: #aaa; font-size: 13px; }
+  #sheet .c { display: flex; align-items: center; gap: 8px; margin: 9px 0; }
+  #sheet input[type=checkbox] { width: 20px; height: 20px; }
+  #sheet select { background: #3a3a3c; color: #eee; border: 0; border-radius: 8px; padding: 6px; }
+  #sheet .close { width: 100%; margin-top: 8px; background: #3a3a3c; color: #eee; border: 0; border-radius: 10px; padding: 10px; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<!-- 목록 · 편집 -->
+<section id="home">
+  <h1>프롬프터</h1>
+  <div id="editWrap">
+    <input id="title" placeholder="제목 (비우면 첫 줄)">
+    <textarea id="editor" placeholder="여기에 대본을 붙여 넣으세요 (길게 눌러 붙여넣기)"></textarea>
+    <div class="row" style="margin:6px 0 0">
+      <button class="btn" id="clip">📋 클립보드에서 붙여넣기</button>
+      <button class="btn pri" id="go">▶ 프롬프터 시작</button>
+      <button class="btn" id="newBtn">새 대본</button>
+      <button class="btn red" id="delBtn">이 대본 지우기</button>
+    </div>
+  </div>
+  <div id="list"></div>
+  <p class="note" style="margin-top:18px">
+    대본은 이 패드 안에만 저장됩니다(서버로 가지 않음).<br>
+    <b>안 읽는 것</b> — <code>(지시문)</code> · <code>[B롤]</code> · 굵은 씬 번호 <code>**S01**</code> · <code>⏸2초</code> · <code>🔈 소리만</code> · <code># 제목</code> · <code>&gt; 메모</code> · <code>%% 숨은 메모 %%</code> 는 음성 따라가기에서 건너뜁니다. <code>〔장소〕</code>는 아무 말로 채워 읽어도 됩니다.<br>
+    프롬프터 화면: <b>한 번 탭</b> = 메뉴 · <b>손가락으로 끌기</b> = 위아래로 옮기기 · <b>낱말 두 번 탭</b> = 거기서부터 · 블루투스 키보드/리모컨: Space · ←→ · ↑↓ · PgUp/PgDn
+  </p>
+</section>
+
+<!-- 프롬프터 -->
+<section id="stage" class="hide">
+  <div id="flip">
+    <div id="content"><div id="padTop"></div><div id="text"></div><div style="height:100vh"></div></div>
+    <div id="cue"><div class="arrow"></div></div>
+  </div>
+  <div id="count"></div>
+</section>
+<div id="bar" class="hide">
+  <button id="bHome">← 목록</button>
+  <button id="bMode">자동 스크롤</button>
+  <button id="bPlay" class="on">▶ 시작</button>
+  <button id="bTop">⏮ 처음</button>
+  <button id="bDown">가−</button><button id="bUp">가+</button>
+  <button id="bSlow">느리게</button><button id="bFast">빠르게</button>
+  <button id="bSet">⚙︎ 설정</button>
+</div>
+<div id="status" class="hide"></div>
+<div id="sheet" class="hide">
+  <h3>화면</h3>
+  <div class="c"><input type="checkbox" id="mirrorX"><label for="mirrorX">좌우 반전</label></div>
+  <div class="c"><input type="checkbox" id="mirrorY"><label for="mirrorY">상하 반전</label></div>
+  <div class="r"><label>글자 크기</label><input type="range" id="fontSize" min="20" max="160" step="2"><output></output></div>
+  <div class="r"><label>줄 간격</label><input type="range" id="lineHeight" min="1" max="2.4" step="0.05"><output></output></div>
+  <div class="r"><label>좌우 여백</label><input type="range" id="margin" min="0" max="40" step="1"><output></output></div>
+  <div class="r"><label>기준선</label><input type="range" id="cueRange" min="5" max="70" step="1"><output></output></div>
+  <div class="r"><label>굵기</label><input type="range" id="weight" min="300" max="900" step="100"><output></output></div>
+  <div class="r"><label>속도</label><input type="range" id="speed" min="0" max="200" step="1"><output></output></div>
+  <div class="r"><label>정렬</label><select id="align"><option value="left">왼쪽</option><option value="center">가운데</option></select><span></span></div>
+  <div class="r"><label>색</label><select id="theme"><option value="dark">흰 글씨</option><option value="yellow">노란 글씨</option><option value="green">연두 글씨</option><option value="light">검정 글씨 · 흰 바탕</option></select><span></span></div>
+  <div class="r"><label>카운트다운</label><select id="countdown"><option value="0">없음</option><option value="3">3초</option><option value="5">5초</option></select><span></span></div>
+  <div class="c"><input type="checkbox" id="dimRead"><label for="dimRead">읽은 글 흐리게</label></div>
+  <div class="c"><input type="checkbox" id="showDirs"><label for="showDirs">지시문 보이기</label></div>
+  <div class="c"><input type="checkbox" id="showLabels"><label for="showLabels">씬 번호 보이기</label></div>
+  <div class="c"><input type="checkbox" id="showCue"><label for="showCue">기준선 화살표</label></div>
+  <button class="close" id="sheetClose">닫기</button>
+</div>
+
+<script src="common.js"></script>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const DEF = { fontSize: 56, lineHeight: 1.45, margin: 8, cue: 30, speed: 30, mirrorX: false, mirrorY: false, theme: 'dark',
+              weight: 600, align: 'left', dimRead: true, showDirs: true, showLabels: true, showCue: true, countdown: 3 };
+// ─── 저장(이 패드의 localStorage) ───
+const store = {
+  load() { try { return JSON.parse(localStorage.getItem('prompter') || '{}'); } catch (e) { return {}; } },
+  save() { localStorage.setItem('prompter', JSON.stringify(db)); },
+};
+const db = Object.assign({ scripts: [], current: null, set: {}, mode: 'auto' }, store.load());
+db.set = { ...DEF, ...db.set };
+const S = { set: db.set, mode: db.mode, playing: false, y: 0, target: 0, cur: -1, words: [], wordEls: [], matcher: null, on: false };
+
+// ─── 대본 목록 ───
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const cur = () => db.scripts.find((s) => s.id === db.current);
+function titleOf(s) { return s.title || (s.text.split('\n').map((l) => l.replace(/^[#>*\s-]+/, '').trim()).find(Boolean) || '제목 없음').slice(0, 40); }
+function renderList() {
+  const L = $('list'); L.innerHTML = '';
+  db.scripts.slice().sort((a, b) => b.at - a.at).forEach((s) => {
+    const d = document.createElement('div'); d.className = 'item';
+    const t = document.createElement('div'); t.className = 't';
+    const b = document.createElement('b'); b.textContent = (s.id === db.current ? '● ' : '') + titleOf(s);
+    const sp = document.createElement('span'); sp.textContent = `${new Date(s.at).toLocaleString('ko-KR')} · ${P.parse(s.text).words.length}낱말`;
+    t.append(b, sp);
+    const open = document.createElement('button'); open.className = 'btn'; open.textContent = '열기';
+    open.onclick = () => { select(s.id); window.scrollTo(0, 0); };
+    const go = document.createElement('button'); go.className = 'btn pri'; go.textContent = '▶';
+    go.onclick = () => { select(s.id); startPrompter(); };
+    d.append(t, open, go); L.appendChild(d);
+  });
+}
+function select(id) {
+  db.current = id; const s = cur();
+  $('editor').value = s ? s.text : ''; $('title').value = s ? (s.title || '') : '';
+  store.save(); renderList();
+}
+let editT = 0;
+function editChanged() {
+  clearTimeout(editT);
+  editT = setTimeout(() => {
+    const text = $('editor').value;
+    let s = cur();
+    if (!s) { if (!text.trim()) return; s = { id: uid(), text: '', title: '', at: Date.now(), word: -1 }; db.scripts.push(s); db.current = s.id; }
+    s.text = text; s.title = $('title').value.trim(); s.at = Date.now();
+    store.save(); renderList();
+  }, 300);
+}
+$('editor').addEventListener('input', editChanged);
+$('title').addEventListener('input', editChanged);
+$('newBtn').onclick = () => { db.current = null; $('editor').value = ''; $('title').value = ''; store.save(); renderList(); $('editor').focus(); };
+$('delBtn').onclick = () => {
+  const s = cur(); if (!s) return;
+  if (!confirm(`«${titleOf(s)}»를 이 패드에서 지울까요?`)) return;
+  db.scripts = db.scripts.filter((x) => x !== s); db.current = null; $('editor').value = ''; $('title').value = ''; store.save(); renderList();
+};
+$('clip').onclick = async () => {
+  try {
+    const t = await navigator.clipboard.readText();
+    if (!t.trim()) { alert('클립보드가 비어 있습니다'); return; }
+    db.current = null; $('title').value = ''; $('editor').value = t; editChanged();
+  } catch (e) { alert('클립보드를 읽지 못했습니다. 아래 칸을 길게 눌러 «붙여넣기» 해 주세요.'); $('editor').focus(); }
+};
+$('go').onclick = () => { editChanged(); setTimeout(startPrompter, 320); };
+
+// ─── 프롬프터 그리기 ───
+const H = () => window.innerHeight;
+const cuePx = () => H() * S.set.cue / 100;
+function applySettings() {
+  const s = S.set, r = document.documentElement.style;
+  r.setProperty('--fs', s.fontSize + 'px'); r.setProperty('--lh', s.lineHeight); r.setProperty('--mx', s.margin + '%');
+  r.setProperty('--fw', s.weight); r.setProperty('--ta', s.align); r.setProperty('--dim', s.dimRead ? .38 : 1);
+  const th = { dark: ['#fff', '#000'], yellow: ['#ffe14d', '#000'], light: ['#111', '#fff'], green: ['#d8ffd8', '#001a00'] }[s.theme] || ['#fff', '#000'];
+  r.setProperty('--fg', th[0]); r.setProperty('--bg', th[1]);
+  $('flip').classList.toggle('mx', !!s.mirrorX); $('flip').classList.toggle('my', !!s.mirrorY);
+  const st = $('stage').classList; st.toggle('nodirs', !s.showDirs); st.toggle('nolabels', !s.showLabels); st.toggle('nocue', !s.showCue);
+  $('padTop').style.height = cuePx() + 'px';
+  $('cue').style.top = (cuePx() + s.fontSize * s.lineHeight / 2) + 'px';
+  db.set = s; store.save();
+}
+function renderScript() {
+  const s = cur(); const parsed = P.parse(s ? s.text : '');
+  S.words = parsed.words;
+  $('text').innerHTML = P.render(parsed, { notes: false });
+  S.wordEls = []; $('text').querySelectorAll('.w').forEach((el) => { S.wordEls[+el.dataset.i] = el; });
+  S.matcher = new P.Matcher(S.words);
+}
+function setWord(i, jump) {
+  S.cur = Math.max(-1, Math.min(i, S.words.length - 1));
+  S.matcher && S.matcher.setWord(S.cur + 1);
+  paintRead();
+  S.target = targetFor(S.cur); if (jump) S.y = S.target;
+  const s = cur(); if (s) { s.word = S.cur; store.save(); }
+}
+function paintRead() {
+  for (let k = 0; k < S.wordEls.length; k++) {
+    const el = S.wordEls[k]; if (!el) continue;
+    el.classList.toggle('read', k <= S.cur); el.classList.toggle('now', S.mode === 'voice' && k === S.cur + 1);
+  }
+}
+function targetFor(i) { const el = S.wordEls[Math.min(i + 1, S.wordEls.length - 1)]; return el ? Math.max(0, el.offsetTop - cuePx()) : 0; }
+function wordAtCue() {
+  const yLine = S.y + cuePx() + S.set.fontSize * S.set.lineHeight * 0.5;
+  let lo = 0, hi = S.wordEls.length - 1, ans = -1;
+  while (lo <= hi) { const mid = (lo + hi) >> 1, el = S.wordEls[mid]; if (!el) { lo = mid + 1; continue; }
+    if (el.offsetTop + el.offsetHeight <= yLine) { ans = mid; lo = mid + 1; } else hi = mid - 1; }
+  return ans;
+}
+
+// ─── 움직임 ───
+let lastT = performance.now(), countdownOn = false, dragging = false;
+function frame(t) {
+  const dt = Math.min(0.1, (t - lastT) / 1000); lastT = t;
+  if (S.on) {
+    if (!dragging) {
+      if (S.mode === 'auto') {
+        if (S.playing && !countdownOn) {
+          S.y += S.set.speed * (S.set.fontSize / 64) * dt;
+          const maxY = $('text').offsetHeight;
+          if (S.y >= maxY) { S.y = maxY; S.playing = false; paintBar(); }
+          const w = wordAtCue(); if (w !== S.cur) { S.cur = w; paintRead(); }
+        }
+      } else S.y += (S.target - S.y) * (1 - Math.exp(-dt * 7));
+    }
+    $('content').style.transform = `translate3d(0, ${-S.y}px, 0)`;
+  }
+  requestAnimationFrame(frame);
+}
+function countdown(done) {
+  const n = S.set.countdown | 0; if (!n) { done(); return; }
+  countdownOn = true; let k = n; const el = $('count'); el.style.display = 'flex'; el.textContent = k;
+  const iv = setInterval(() => { k--; if (k <= 0) { clearInterval(iv); el.style.display = 'none'; countdownOn = false; done(); } else el.textContent = k; }, 1000);
+}
+
+// ─── 음성(사파리 음성 인식) ───
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, recWanted = false, heard = '';
+function voiceStart() {
+  if (!SR) { status('이 브라우저는 음성 인식이 없습니다 — 사파리 탭에서 열어 보세요', true); return false; }
+  recWanted = true;
+  if (rec) return true;
+  rec = new SR(); rec.lang = 'ko-KR'; rec.continuous = true; rec.interimResults = true;
+  rec.onresult = (e) => {
+    let txt = '';
+    for (let i = 0; i < e.results.length; i++) txt += e.results[i][0].transcript + ' ';
+    onHeard(txt);
+  };
+  rec.onerror = (e) => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { recWanted = false; S.playing = false; paintBar();
+      status('마이크 · 음성 인식이 허용되지 않았습니다 — 설정 › Safari › 마이크 · 설정 › Siri › 받아쓰기를 확인하세요', true); }
+    else if (e.error !== 'no-speech' && e.error !== 'aborted') status('인식 오류: ' + e.error + ' — 다시 듣는 중', true);
+  };
+  rec.onend = () => { rec = null; if (recWanted) setTimeout(() => { if (recWanted) voiceStart(); }, 150); else status(''); };
+  try { rec.start(); status('🎙 듣는 중'); } catch (e) { rec = null; status('음성 시작 실패: ' + e.message, true); return false; }
+  return true;
+}
+function onHeard(txt) {
+  heard = txt;
+  status('🎙 ' + txt.slice(-40));
+  if (S.mode !== 'voice' || !S.playing) return;
+  const r = S.matcher.feed(txt);
+  if (r) { S.cur = r.word; S.target = targetFor(S.cur); paintRead(); const s = cur(); if (s) s.word = S.cur; }
+}
+function voiceStop() { recWanted = false; if (rec) { try { rec.stop(); } catch (e) {} } }
+function status(msg, warn) {
+  const el = $('status'); if (!msg) { el.textContent = ''; return; }
+  el.innerHTML = ''; if (recWanted && !warn) { const d = document.createElement('span'); d.className = 'dot'; el.appendChild(d); }
+  el.appendChild(document.createTextNode(msg)); el.style.color = warn ? '#ff8a7a' : '#888';
+}
+
+// ─── 화면 켜 두기 ───
+let wake = null;
+async function keepAwake(on) {
+  try { if (on && 'wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); }
+        if (!on && wake) { await wake.release(); wake = null; } } catch (e) { /* 지원 안 함 */ }
+}
+document.addEventListener('visibilitychange', () => { if (S.on && document.visibilityState === 'visible') keepAwake(true); });
+
+// ─── 시작 · 명령 ───
+function startPrompter() {
+  if (!cur() || !cur().text.trim()) { alert('먼저 대본을 붙여 넣어 주세요'); return; }
+  $('home').classList.add('hide'); ['stage', 'bar', 'status'].forEach((id) => $(id).classList.remove('hide'));
+  S.on = true; S.playing = false; applySettings(); renderScript();
+  requestAnimationFrame(() => setWord(cur().word ?? -1, true));
+  paintBar(); showBar(); keepAwake(true);
+  if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+}
+function goHome() {
+  S.on = false; S.playing = false; voiceStop(); keepAwake(false);
+  $('home').classList.remove('hide'); ['stage', 'bar', 'status', 'sheet'].forEach((id) => $(id).classList.add('hide'));
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  renderList();
+}
+function cmd(c, v) {
+  switch (c) {
+    case 'toggle': cmd(S.playing ? 'pause' : 'play'); return;
+    case 'play':
+      if (S.mode === 'voice') { if (voiceStart()) { S.playing = true; S.matcher.setWord(S.cur + 1); } }
+      else countdown(() => { S.playing = true; paintBar(); });
+      break;
+    case 'pause': S.playing = false; if (S.mode === 'voice') voiceStop(); break;
+    case 'mode': S.playing = false; voiceStop(); S.mode = S.mode === 'auto' ? 'voice' : 'auto'; db.mode = S.mode; store.save(); if (S.mode === 'voice') setWord(wordAtCue()); paintRead(); break;
+    case 'top': S.playing = false; voiceStop(); setWord(-1, true); break;
+    case 'line': moveLine(v); break;
+    case 'speedBy': S.set.speed = Math.max(0, Math.min(200, S.set.speed + v)); applySettings(); status('속도 ' + S.set.speed); break;
+    case 'fontBy': S.set.fontSize = Math.max(20, Math.min(160, S.set.fontSize + v)); relayout(); status('글자 ' + S.set.fontSize); break;
+  }
+  paintBar();
+}
+function moveLine(dir) {
+  const lines = [...$('text').querySelectorAll('.ln')].filter((l) => l.querySelector('.w'));
+  const tops = lines.map((l) => l.offsetTop - cuePx());
+  const y = S.mode === 'voice' ? S.target : S.y;
+  let idx = tops.findIndex((t) => t > y + 2);
+  idx = dir > 0 ? idx : Math.max(0, (idx < 0 ? tops.length : idx) - 2);
+  if (idx < 0) idx = tops.length - 1;
+  setWord(+lines[idx].querySelector('.w').dataset.i - 1);
+  S.target = Math.max(0, tops[idx]); if (S.mode === 'auto') S.y = S.target;
+}
+function relayout() { const k = S.cur; applySettings(); requestAnimationFrame(() => { S.target = targetFor(k); S.y = S.target; }); }
+function paintBar() {
+  $('bMode').textContent = S.mode === 'voice' ? '🎙 음성 따라가기' : '자동 스크롤';
+  $('bMode').classList.toggle('on', S.mode === 'voice');
+  $('bPlay').textContent = S.playing ? '⏸ 멈춤' : (S.mode === 'voice' ? '🎙 시작' : '▶ 시작');
+  $('bPlay').classList.toggle('rec', S.playing); $('bPlay').classList.toggle('on', !S.playing);
+  $('bSlow').classList.toggle('hide', S.mode === 'voice'); $('bFast').classList.toggle('hide', S.mode === 'voice');
+}
+let barT = 0;
+function showBar() { $('bar').classList.remove('off'); clearTimeout(barT); barT = setTimeout(() => { if ($('sheet').classList.contains('hide')) $('bar').classList.add('off'); }, 3500); }
+function hideBar() { clearTimeout(barT); $('bar').classList.add('off'); }
+
+const tap = (id, fn) => $(id).addEventListener('click', (e) => { e.stopPropagation(); fn(); showBar(); });
+tap('bHome', goHome); tap('bMode', () => cmd('mode')); tap('bPlay', () => { cmd('toggle'); if (S.playing) hideBar(); });
+tap('bTop', () => cmd('top')); tap('bDown', () => cmd('fontBy', -4)); tap('bUp', () => cmd('fontBy', 4));
+tap('bSlow', () => cmd('speedBy', -5)); tap('bFast', () => cmd('speedBy', 5));
+tap('bSet', () => { fillSheet(); $('sheet').classList.toggle('hide'); });
+$('sheetClose').onclick = () => { $('sheet').classList.add('hide'); showBar(); };
+
+// ─── 설정 판 ───
+const rid = (k) => (k === 'cue' ? 'cueRange' : k); // 기준선 화살표(#cue)와 이름이 겹치지 않게
+const RANGES = { fontSize: (v) => v, lineHeight: (v) => (+v).toFixed(2), margin: (v) => v + '%', cue: (v) => v + '%', weight: (v) => v, speed: (v) => v };
+function fillSheet() {
+  for (const k of Object.keys(RANGES)) { $(rid(k)).value = S.set[k]; $(rid(k)).nextElementSibling.value = RANGES[k](S.set[k]); }
+  for (const k of ['align', 'theme', 'countdown']) $(k).value = S.set[k];
+  for (const k of ['mirrorX', 'mirrorY', 'dimRead', 'showDirs', 'showLabels', 'showCue']) $(k).checked = !!S.set[k];
+}
+for (const k of Object.keys(RANGES)) { const el = $(rid(k)); el.addEventListener('input', () => { S.set[k] = +el.value; el.nextElementSibling.value = RANGES[k](el.value); relayout(); }); }
+for (const k of ['align', 'theme', 'countdown']) $(k).addEventListener('change', () => { S.set[k] = k === 'countdown' ? +$(k).value : $(k).value; relayout(); });
+for (const k of ['mirrorX', 'mirrorY', 'dimRead', 'showDirs', 'showLabels', 'showCue']) $(k).addEventListener('change', () => { S.set[k] = $(k).checked; applySettings(); paintRead(); });
+
+// ─── 손가락: 탭 = 메뉴 · 끌기 = 옮기기 · 낱말 두 번 탭 = 거기서부터 ───
+let tStart = null, lastTap = 0;
+const stage = $('stage');
+stage.addEventListener('pointerdown', (e) => { tStart = { x: e.clientX, y: e.clientY, sy: S.y, t: performance.now(), moved: false }; });
+stage.addEventListener('pointermove', (e) => {
+  if (!tStart) return;
+  let dy = e.clientY - tStart.y; if (S.set.mirrorY) dy = -dy;
+  if (!tStart.moved && Math.abs(dy) < 8) return;
+  tStart.moved = true; dragging = true;
+  S.y = Math.max(0, tStart.sy - dy); S.target = S.y;
+});
+stage.addEventListener('pointerup', (e) => {
+  if (!tStart) return;
+  const moved = tStart.moved; tStart = null;
+  if (moved) { dragging = false; const w = wordAtCue(); S.cur = w; S.matcher.setWord(w + 1); paintRead(); const s = cur(); if (s) { s.word = w; store.save(); } return; }
+  const now = performance.now();
+  const w = e.target.closest && e.target.closest('.w');
+  if (now - lastTap < 320 && w) { setWord(+w.dataset.i - 1, false); S.target = targetFor(S.cur); if (S.mode === 'auto') S.y = S.target; status('여기서부터'); lastTap = 0; return; }
+  lastTap = now;
+  if ($('bar').classList.contains('off')) showBar(); else hideBar();
+});
+stage.addEventListener('pointercancel', () => { tStart = null; dragging = false; });
+
+// ─── 키보드 · 리모컨 ───
+document.addEventListener('keydown', (e) => {
+  if (!S.on || e.metaKey || e.ctrlKey) return;
+  const auto = S.mode === 'auto';
+  const map = { ' ': ['toggle'], 'ArrowUp': auto ? ['speedBy', 5] : ['line', -1], 'ArrowDown': auto ? ['speedBy', -5] : ['line', 1],
+    'ArrowLeft': ['line', -1], 'ArrowRight': ['line', 1], 'PageUp': ['line', -1], 'PageDown': ['line', 1], 'Home': ['top'],
+    '=': ['fontBy', 4], '+': ['fontBy', 4], '-': ['fontBy', -4], 'v': ['mode'], 'Escape': ['__home'] };
+  const a = map[e.key]; if (!a) return; e.preventDefault();
+  if (a[0] === '__home') goHome(); else cmd(a[0], a[1]);
+});
+window.addEventListener('resize', () => { if (S.on) relayout(); });
+
+// ─── 처음 ───
+renderList();
+if (cur()) select(db.current);
+requestAnimationFrame(frame);
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+window.__pad = { S, db, cmd, onHeard, startPrompter }; // 점검용
+</script>
+</body>
+</html>

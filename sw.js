@@ -1,5 +1,5 @@
 // 오프라인에서도 열리게 — 판이 바뀌면 VER을 올린다(build.sh pad가 고친다)
-const VER = 'prompter-pad-v12111239';
+const VER = 'prompter-pad-v12111246';
 const FILES = ['./', 'index.html', 'common.js', 'manifest.json', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(VER).then((c) => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VER).map((k) => caches.delete(k))))); self.clients.claim(); });

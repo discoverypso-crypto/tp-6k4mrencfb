@@ -36,6 +36,30 @@
   #title { width: 100%; border: 0; border-bottom: 1px solid #eee; padding: 8px 4px; font-size: 18px; font-weight: 700; outline: none; }
   #editor { width: 100%; height: 42vh; border: 0; resize: vertical; padding: 10px 4px; font-size: 16px; line-height: 1.6; outline: none; }
   .note { color: #777; font-size: 13px; line-height: 1.6; }
+  /* 첫 화면: 왼쪽 설정 · 오른쪽 대본 (맥 조작 창과 같은 배치) */
+  .cols { display: grid; grid-template-columns: 330px 1fr; gap: 14px; align-items: start; }
+  /* 세로 화면: 모드 · 시작 → 대본 → 설정 → 목록 */
+  @media (max-width: 820px) { .cols { display: flex; flex-direction: column; align-items: stretch; } .cols > div { display: contents; } .cols > div > * { order: 5; }
+    #modeCard { order: 1; } #editWrap { order: 2; } #dock { order: 3; } #list { order: 4; margin-bottom: 14px; } }
+  .card { background: #fff; border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .card h3 { margin: 0 0 10px; font-size: 14px; color: #555; }
+  .seg { display: flex; border: 1px solid #cfd4db; border-radius: 10px; overflow: hidden; margin-bottom: 10px; }
+  .seg button { flex: 1; border: 0; background: #fff; padding: 11px 6px; font-weight: 600; color: #1c1f24; }
+  .seg button.on { background: #1c1f24; color: #fff; }
+  .btn.big { width: 100%; padding: 14px; font-size: 18px; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+  .tabs button { border: 0; background: transparent; padding: 8px 12px; border-radius: 8px; font-weight: 600; color: #777; }
+  .tabs button.on { background: #eef0f3; color: #1c1f24; }
+  #pv { height: 46vh; overflow: auto; font-size: 19px; line-height: 1.7; word-break: keep-all; padding: 6px 4px 30vh; color: #1c1f24; }
+  #pv .pa { margin-bottom: 12px; }
+  #pv .w { cursor: pointer; border-radius: 3px; transition: none; } #pv .w.read { opacity: 1; color: #a0a5ad; } #pv .w.start { background: #ffe680; color: #000; }
+  #pv .dr, #pv .lb, #pv .ps, #pv .sl { font-size: 12px; vertical-align: 2px; border: 0; }
+  #pv .dr { color: #2f6ea8; background: #e6f0fa; } #pv .lb { color: #666; background: #eceef1; } #pv .ps { color: #c25417; background: #fdeee4; }
+  #pv .sl { color: #8a6d00; background: #fff4c2; font-size: 15px; } #pv .hd { font-size: 13px; color: #777; border-color: #eee; } #pv .note { font-size: 12px; color: #999; }
+  /* 설정 판이 첫 화면에 붙었을 때 */
+  #sheet.docked { position: static; width: auto; max-height: none; overflow: visible; background: #fff; color: #1c1f24; border: 0; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.05); margin-bottom: 14px; }
+  #sheet.docked h3 { color: #555; } #sheet.docked .r output { color: #777; }
+  #sheet.docked select { background: #f2f3f5; color: #1c1f24; } #sheet.docked .close { display: none; }
   code { background: #e9ebee; border-radius: 4px; padding: 0 4px; }
 
   /* ── 프롬프터 화면 ── */
@@ -86,12 +110,26 @@
 <!-- 목록 · 편집 -->
 <section id="home">
   <h1>프롬프터</h1>
+  <div class="cols">
+  <div>
+    <div class="card" id="modeCard">
+      <h3>모드</h3>
+      <div class="seg" id="modeSeg"><button data-m="auto">자동 스크롤</button><button data-m="voice">🎙 음성 따라가기</button></div>
+      <button class="btn pri big" id="go">▶ 프롬프터 시작</button>
+      <div class="note" id="startAt" style="margin-top:8px"></div>
+    </div>
+    <div id="dock"></div>
+  </div>
+  <div>
   <div id="editWrap">
-    <input id="title" placeholder="제목 (비우면 첫 줄)">
-    <textarea id="editor" placeholder="여기에 대본을 붙여 넣으세요 (길게 눌러 붙여넣기)"></textarea>
+    <div class="tabs"><button class="on" data-t="edit">대본</button><button data-t="pv">미리보기 · 낱말을 눌러 시작 자리</button></div>
+    <div id="editPane">
+      <input id="title" placeholder="제목 (비우면 첫 줄)">
+      <textarea id="editor" placeholder="여기에 대본을 붙여 넣으세요 (길게 눌러 붙여넣기)"></textarea>
+    </div>
+    <div id="pv" class="hide"></div>
     <div class="row" style="margin:6px 0 0">
       <button class="btn" id="clip">📋 클립보드에서 붙여넣기</button>
-      <button class="btn pri" id="go">▶ 프롬프터 시작</button>
       <button class="btn" id="newBtn">새 대본</button>
       <button class="btn red" id="delBtn">이 대본 지우기</button>
     </div>
@@ -102,6 +140,7 @@
     <b>안 읽는 것</b> — <code>(지시문)</code> · <code>[B롤]</code> · 굵은 씬 번호 <code>**S01**</code> · <code>⏸2초</code> · <code>🔈 소리만</code> · <code># 제목</code> · <code>&gt; 메모</code> · <code>%% 숨은 메모 %%</code> 는 음성 따라가기에서 건너뜁니다. <code>〔장소〕</code>는 아무 말로 채워 읽어도 됩니다.<br>
     프롬프터 화면: <b>한 번 탭</b> = 메뉴 · <b>손가락으로 끌기</b> = 위아래로 옮기기 · <b>낱말 두 번 탭</b> = 거기서부터 · 블루투스 키보드/리모컨: Space · ←→ · ↑↓ · PgUp/PgDn
   </p>
+  </div></div>
 </section>
 
 <!-- 프롬프터 -->
@@ -179,7 +218,35 @@ function renderList() {
 function select(id) {
   db.current = id; const s = cur();
   $('editor').value = s ? s.text : ''; $('title').value = s ? (s.title || '') : '';
-  store.save(); renderList();
+  store.save(); renderList(); renderPv();
+}
+// 미리보기 — 낱말을 누르면 거기서 시작
+function renderPv() {
+  const s = cur(), pv = $('pv');
+  if (!s || !s.text.trim()) { pv.innerHTML = '<div style="color:#999;padding:20px">대본을 먼저 붙여 넣으세요</div>'; $('startAt').textContent = ''; return; }
+  const parsed = P.parse(s.text);
+  pv.innerHTML = P.render(parsed, { notes: true });
+  const st = s.word ?? -1;
+  pv.querySelectorAll('.w').forEach((el) => { const i = +el.dataset.i; el.classList.toggle('read', i <= st); el.classList.toggle('start', i === st + 1); });
+  const w = parsed.words[st + 1];
+  $('startAt').textContent = w ? `시작 자리: «${w.text}»부터 (${st + 2}번째 낱말)` : '';
+}
+$('pv').addEventListener('click', (e) => {
+  const w = e.target.closest('.w'); const s = cur(); if (!w || !s) return;
+  s.word = +w.dataset.i - 1; store.save(); renderPv();
+});
+document.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
+  $('editPane').classList.toggle('hide', b.dataset.t !== 'edit'); $('pv').classList.toggle('hide', b.dataset.t !== 'pv');
+  if (b.dataset.t === 'pv') renderPv();
+});
+function paintMode() { document.querySelectorAll('#modeSeg button').forEach((b) => b.classList.toggle('on', b.dataset.m === S.mode)); }
+document.querySelectorAll('#modeSeg button').forEach((b) => b.onclick = () => { S.mode = b.dataset.m; db.mode = S.mode; store.save(); paintMode(); });
+// 설정 판: 첫 화면에선 왼쪽에 붙여 펼치고, 프롬프터 화면에선 ⚙︎으로 띄운다
+function dockSheet(home) {
+  const sh = $('sheet');
+  if (home) { $('dock').appendChild(sh); sh.classList.add('docked'); sh.classList.remove('hide'); fillSheet(); }
+  else { document.body.appendChild(sh); sh.classList.remove('docked'); sh.classList.add('hide'); }
 }
 let editT = 0;
 function editChanged() {
@@ -189,7 +256,7 @@ function editChanged() {
     let s = cur();
     if (!s) { if (!text.trim()) return; s = { id: uid(), text: '', title: '', at: Date.now(), word: -1 }; db.scripts.push(s); db.current = s.id; }
     s.text = text; s.title = $('title').value.trim(); s.at = Date.now();
-    store.save(); renderList();
+    store.save(); renderList(); if (!$('pv').classList.contains('hide')) renderPv();
   }, 300);
 }
 $('editor').addEventListener('input', editChanged);
@@ -325,6 +392,7 @@ document.addEventListener('visibilitychange', () => { if (S.on && document.visib
 // ─── 시작 · 명령 ───
 function startPrompter() {
   if (!cur() || !cur().text.trim()) { alert('먼저 대본을 붙여 넣어 주세요'); return; }
+  dockSheet(false);
   $('home').classList.add('hide'); ['stage', 'bar', 'status'].forEach((id) => $(id).classList.remove('hide'));
   S.on = true; S.playing = false; applySettings(); renderScript();
   requestAnimationFrame(() => setWord(cur().word ?? -1, true));
@@ -333,9 +401,9 @@ function startPrompter() {
 }
 function goHome() {
   S.on = false; S.playing = false; voiceStop(); keepAwake(false);
-  $('home').classList.remove('hide'); ['stage', 'bar', 'status', 'sheet'].forEach((id) => $(id).classList.add('hide'));
+  $('home').classList.remove('hide'); ['stage', 'bar', 'status'].forEach((id) => $(id).classList.add('hide'));
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  renderList();
+  dockSheet(true); paintMode(); renderList(); renderPv();
 }
 function cmd(c, v) {
   switch (c) {
@@ -431,7 +499,8 @@ window.addEventListener('resize', () => { if (S.on) relayout(); });
 
 // ─── 처음 ───
 renderList();
-if (cur()) select(db.current);
+if (cur()) select(db.current); else renderPv();
+dockSheet(true); paintMode();
 requestAnimationFrame(frame);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 window.__pad = { S, db, cmd, onHeard, startPrompter }; // 점검용
